@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A. MB et fils Express - Livraison Rapide Cotonou</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1e40af">
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<style>
+body{font-family:Arial;margin:0;background:#eff6ff;padding:10px}
+.header{background:#1e40af;color:white;padding:0 0 20px 0;text-align:center;border-radius:15px;overflow:hidden}
+.header img{width:100%;height:200px;object-fit:cover;display:block}
+.header-content{padding:15px 10px 0 10px}
+.card{background:white;padding:15px;margin:12px 0;border-radius:15px;box-shadow:0 2px 10px #ddd}
+.btn{background:#16a34a;color:white;padding:14px;display:block;text-align:center;border-radius:12px;font-weight:bold;margin-top:10px;font-size:16px;border:none;width:100%;cursor:pointer}
+.btn-orange{background:#1e40af;color:white;padding:14px;display:block;text-align:center;border-radius:12px;font-weight:bold;margin-top:10px;font-size:16px;border:none;width:100%;cursor:pointer}
+.btn-blue{background:#2563eb;color:white;padding:12px;border:none;border-radius:10px;width:100%;cursor:pointer;margin:5px 0}
+.btn-red{background:#ef4444;color:white;padding:8px;border:none;border-radius:8px;cursor:pointer;width:100%;margin-top:5px}
+.btn-small{padding:6px 10px;border:none;border-radius:8px;cursor:pointer;font-weight:bold;margin:2px}
+input,textarea,select{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #ddd;box-sizing:border-box}
+.form-liv{background:#eff6ff;padding:12px;border-radius:12px;border:1px solid #bfdbfe;margin-top:10px}
+.form-liv label{font-size:13px;font-weight:bold;color:#1e3a8a}
+.badge{padding:5px 10px;border-radius:20px;font-size:12px;font-weight:bold;display:inline-block}
+.liv-item{background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:10px;margin-bottom:8px;font-size:13px}
+.zone-item{display:flex;justify-content:space-between;align-items:center;background:#f8fafc;border:1px solid #eee;padding:10px;border-radius:10px;margin-bottom:6px}
+#patronLogin{display:none}
+#patronSection{display:none}
+.phone-row{display:flex;gap:8px}
+.phone-row select{width:35%;flex-shrink:0;background:#e2e8f0;font-weight:bold}
+.phone-row input{width:65%}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <img id="photoHaut" src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=800">
+  <div class="header-content">
+    <h1 style="margin:5px 0;">🚚 A. MB et fils Express</h1>
+    <p style="font-weight:bold;">Livraison Rapide Cotonou</p>
+    <p>On récupère, on livre, en 1 heure</p>
+    <p>📞 WhatsApp : 01 44 97 29 48 | 💳 MoMo : 01 52 46 96 27</p>
+    <button onclick="afficherLogin()" style="background:white;color:#1e40af;padding:8px 15px;border-radius:20px;border:none;cursor:pointer;font-weight:bold;">🔐 Espace Livreur</button>
+    <p id="dispoBadge" style="margin-top:10px;"><span class="badge" style="background:#dcfce7;color:#166534;">🟢 DISPONIBLE - Je livre maintenant</span></p>
+    <p id="syncInfo" style="font-size:11px;opacity:0.9">⏳ Connexion Firebase...</p>
+  </div>
+</div>
+
+<div id="boxLocalisationClient" class="card" style="display:none;border:2px solid #2563eb;text-align:center;">
+  <h3 style="margin:0;">📍 Où est le livreur ?</h3>
+  <p style="font-size:13px;">Clique pour voir la localisation de A. MB en direct</p>
+  <a id="lienLocalisationClient" href="#" target="_blank" style="display:block;background:#2563eb;color:white;padding:14px;border-radius:12px;font-weight:bold;text-decoration:none;">📍 VOIR LA LOCALISATION DU LIVREUR</a>
+</div>
+
+<div id="patronLogin" class="card" style="border:3px solid #1e40af;">
+  <h3>🔐 Espace Livreur - Sécurisé</h3>
+  <p style="font-size:12px">Seul A. MB et fils peut entrer avec son email.</p>
+  <input id="inputEmail" type="email" placeholder="Email ex: amb@gmail.com">
+  <input id="inputMdp" type="password" placeholder="Mot de passe">
+  <button class="btn-orange" onclick="verifierMdp()">🔓 Se connecter</button>
+  <p id="erreurMdp" style="color:red;display:none;"></p>
+</div>
+
+<div class="card">
+  <h2>📦 Demander une livraison</h2>
+  <p>Remplis, clique sur WhatsApp, on te confirme le prix à la livraison.</p>
+  <div class="form-liv">
+    <label>👤 Ton nom (Expéditeur)</label>
+    <input id="nomExp" placeholder="Ex: Moussa Bello">
+    <label>🌍 Ton pays</label>
+    <select id="paysExp" onchange="document.getElementById('indicatifExp').innerHTML='<option>'+this.value+'</option>'">
+      <option value="+229">🇧🇯 Bénin +229</option>
+      <option value="+234">🇳🇬 Nigeria +234</option>
+      <option value="+228">🇹🇬 Togo +228</option>
+      <option value="+233">🇬🇭 Ghana +233</option>
+      <option value="+225">🇨🇮 Côte d'Ivoire +225</option>
+      <option value="+237">🇨🇲 Cameroun +237</option>
+      <option value="+221">🇸🇳 Sénégal +221</option>
+      <option value="+33">🇫🇷 France +33</option>
+      <option value="+1">🇺🇸 USA +1</option>
+    </select>
+    <label>📞 Ton téléphone</label>
+    <div class="phone-row"><select id="indicatifExp" disabled><option>+229</option></select><input id="telExp" placeholder="01 44 97 29 48"></div>
+    <label>📍 Où prendre le colis ? (Départ)</label>
+    <select id="zoneDepart"></select>
+    <input id="adresseDepart" placeholder="Adresse exacte : Ex: Agata, derrière la pharmacie, maison bleue">
+    <button type="button" class="btn-blue" onclick="utiliserMaPosition()" style="margin-top:2px;">📍 Utiliser ma position GPS actuelle</button>
+    <p id="msgGPS" style="font-size:12px;color:#166534;"></p>
+    <label>📍 Où livrer le colis ? (Arrivée)</label>
+    <select id="zoneArrivee"></select>
+    <input id="adresseArrivee" placeholder="Adresse exacte : Ex: Fidjrossè, plage, maison jaune">
+    <label>👤 Nom du destinataire</label>
+    <input id="nomDest" placeholder="Ex: Audrey Kiki">
+    <label>📞 Téléphone du destinataire</label>
+    <input id="telDest" placeholder="Ex: 90 00 00 00">
+    <label>📦 C'est quoi le colis ?</label>
+    <select id="typeColis">
+      <option value="Document / Lettre">📄 Document / Lettre</option>
+      <option value="Petit colis - Téléphone, chaussure">📱 Petit colis - Téléphone, chaussure</option>
+      <option value="Colis moyen - Carton, sac">📦 Colis moyen - Carton, sac</option>
+      <option value="Gros colis">🧳 Gros colis</option>
+      <option value="Nourriture">🍔 Nourriture</option>
+    </select>
+    <label>⚖️ Poids</label>
+    <select id="poidsColis">
+      <option value="Moins de 1kg">Moins de 1kg</option>
+      <option value="1 - 5kg">1 - 5kg</option>
+      <option value="Plus de 5kg">Plus de 5kg</option>
+    </select>
+    <label>🕐 Quand ?</label>
+    <select id="quandLiv">
+      <option value="Maintenant - En 1 heure">Maintenant - En 1 heure</option>
+      <option value="Aujourd'hui à 15h">Aujourd'hui à 15h</option>
+      <option value="Aujourd'hui à 18h">Aujourd'hui à 18h</option>
+      <option value="Demain matin">Demain matin</option>
+      <option value="Demain après-midi">Demain après-midi</option>
+    </select>
+    <label>💳 Qui paie ?</label>
+    <select id="quiPaie">
+      <option value="Moi j'envoie, je paie">Moi j'envoie, je paie</option>
+      <option value="Le destinataire paie à la livraison">Le destinataire paie à la livraison</option>
+    </select>
+    <label>💬 Note pour le livreur</label>
+    <textarea id="noteLiv" placeholder="Ex: C'est fragile, appelle-moi avant"></textarea>
+    <div style="background:#fef3c7;padding:12px;border-radius:12px;margin-top:10px;text-align:center;font-size:14px;">
+      💬 <b>Prix discuté à la livraison avec A. MB</b><br><small>Tu discutes directement avec lui sur WhatsApp</small>
+    </div>
+    <button class="btn" onclick="demanderLivraison()">📲 DEMANDER LA LIVRAISON SUR WHATSAPP</button>
+    <div style="background:#ecfdf5;padding:10px;border-radius:10px;margin-top:10px;font-size:13px;">
+      <b>💳 Payer par MoMo :</b> <span id="momoAffiche">01 52 46 96 27</span> (A. MB et fils Express)<br>
+      Ou payer en <b>Cash</b> au livreur.<br>
+      Après ton MoMo, envoie la capture sur WhatsApp.
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>📍 Comment ça marche ?</h3>
+  <p>1️⃣ Tu demandes la livraison<br>2️⃣ A. MB te confirme le prix sur WhatsApp<br>3️⃣ On vient récupérer en 1 heure<br>4️⃣ Le destinataire reçoit, tu es prévenu</p>
+  <a class="btn-blue" href="https://maps.google.com/?q=Cotonou" target="_blank" style="display:block;text-align:center;text-decoration:none;">📍 Ouvrir Google Maps Cotonou</a>
+</div>
+
+<div id="patronSection">
+  <div class="header" style="background:#1e293b;padding:20px;"><h1>Espace Livreur</h1><p id="emailConnecte"></p>
+  <div id="statsPatron" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;">
+    <div style="background:white;color:#1e293b;padding:10px 12px;border-radius:12px;min-width:90px;"><div style="font-size:22px;font-weight:bold;" id="statTotal">0</div><div style="font-size:11px;">📦 Total demandes</div></div>
+    <div style="background:#fde68a;color:#1e293b;padding:10px 12px;border-radius:12px;min-width:90px;"><div style="font-size:22px;font-weight:bold;" id="statAujourdhui">0</div><div style="font-size:11px;">🆕 Aujourd'hui</div></div>
+    <div style="background:#fee2e2;color:#991b1b;padding:10px 12px;border-radius:12px;min-width:90px;"><div style="font-size:22px;font-weight:bold;" id="statAttente">0</div><div style="font-size:11px;">⏳ En attente</div></div>
+    <div style="background:#bfdbfe;color:#1e40af;padding:10px 12px;border-radius:12px;min-width:90px;"><div style="font-size:22px;font-weight:bold;" id="statEnCours">0</div><div style="font-size:11px;">🚚 En cours</div></div>
+    <div style="background:#bbf7d0;color:#166534;padding:10px 12px;border-radius:12px;min-width:90px;"><div style="font-size:22px;font-weight:bold;" id="statLivree">0</div><div style="font-size:11px;">✅ Livrées</div></div>
+  </div>
+  <button onclick="fermerPatron()" style="background:white;color:black;padding:8px 15px;border-radius:20px;border:none;cursor:pointer;margin-top:12px;">Fermer</button> <button onclick="logoutPatron()" style="background:#ef4444;color:white;padding:8px 15px;border-radius:20px;border:none;cursor:pointer;">Déconnexion</button></div>
+
+  <div class="card" style="border:2px solid #f59e0b;">
+    <h3>🟢 Disponibilité</h3>
+    <button class="btn-orange" onclick="toggleDispo()">🟢 / 🔴 Changer ma disponibilité</button>
+    <p id="etatDispo"></p>
+  </div>
+
+  <div class="card" style="border:2px solid #1e40af;">
+    <h3>📋 Livraisons reçues - EN TEMPS RÉEL</h3>
+    <p style="font-size:12px">Dès qu'un client demande, ça apparaît ici.</p>
+    <div id="listeLivraisonsPatron"></div>
+    <button class="btn-red" onclick="effacerToutesLivraisons()">Effacer toutes les livraisons</button>
+  </div>
+
+  <div class="card" style="border:2px solid #16a34a;">
+    <h3>📍 Quartiers desservis</h3>
+    <p style="font-size:12px;">Tu ajoutes juste le nom du quartier, sans prix. Le prix tu le discutes à la livraison.</p>
+    <label>Nom du quartier</label><input id="newQuartier" placeholder="Ex: Akpakpa">
+    <button class="btn" onclick="ajouterQuartier()">➕ Ajouter ce quartier</button>
+    <div id="gestionQuartiers" style="margin-top:10px;"></div>
+  </div>
+
+  <div class="card">
+    <h3>⚙️ Numéros WhatsApp / MoMo / Localisation / Photo</h3>
+    <label>WhatsApp (sans +)</label><input id="inputWhatsapp" value="2290144972948">
+    <label>MoMo</label><input id="inputMomo" value="0152469627">
+    <label>📍 Ton lien de localisation Google Maps</label>
+    <input id="inputLocalisation" placeholder="Colle ici ton lien Google Maps Ex: https://maps.app.goo.gl/xxxx">
+    <p style="font-size:11px;color:#666;">Ouvre Google Maps > Reste appuyé sur ta position > Partager > Copier le lien > Colle ici.</p>
+    <label>📸 Photo du haut du site</label>
+    <input id="inputPhoto" placeholder="OU colle ici le lien de ta photo Ex: https://i.ibb.co/xxxx/photo.jpg">
+    <p style="font-size:12px;text-align:center;font-weight:bold;margin:8px 0;">OU</p>
+    <label for="inputPhotoFile" style="display:block;background:#f59e0b;color:white;padding:14px;border-radius:12px;text-align:center;font-weight:bold;cursor:pointer;">🖼️ CHOISIR DANS MA GALERIE</label>
+    <input type="file" id="inputPhotoFile" accept="image/*" style="display:none;" onchange="changerPhotoGalerie(event)">
+    <p id="msgPhoto" style="font-size:12px;color:#166534;text-align:center;"></p>
+    <p style="font-size:11px;color:#666;">Tu as 2 choix : tu colles un lien + Enregistrer, OU tu choisis dans ta galerie, ça change tout seul.</p>
+    <button class="btn" onclick="sauverConfig()">Enregistrer</button>
+  </div>
+</div>
+
+<div id="installBox" style="display:none;position:fixed;bottom:10px;left:10px;right:10px;background:#1e40af;color:white;padding:15px;border-radius:15px;text-align:center;z-index:999;">
+  📲 Installer l'application A. MB et fils Express ?
+  <button onclick="installerApp()" style="background:#f59e0b;color:white;border:none;padding:10px 20px;border-radius:20px;font-weight:bold;margin-top:8px;width:100%;">INSTALLER L'APPLI</button>
+  <button onclick="document.getElementById('installBox').style.display='none'" style="background:none;border:none;color:white;margin-top:5px;">Plus tard</button>
+</div>
+
+<script>
+// ===== CONFIG FIREBASE A. MB - DÉJÀ REMPLIE =====
+var firebaseConfig = {
+  apiKey: "AIzaSyATtliIzNTXz3U5W9F5-Iot2iNIxfVfSqY",
+  authDomain: "am-et-fils-express.firebaseapp.com",
+  databaseURL: "https://am-et-fils-express-default-rtdb.firebaseio.com",
+  projectId: "am-et-fils-express",
+  storageBucket: "am-et-fils-express.firebasestorage.app",
+  messagingSenderId: "65710844104",
+  appId: "1:65710844104:web:af3304569c13cc5dff5dfd"
+};
+firebase.initializeApp(firebaseConfig);
+var db = firebase.database();
+var refBase = db.ref("amb");
+var refQuartiers = refBase.child("quartiers");
+var refLivraisons = refBase.child("livraisons");
+var refConfig = refBase.child("config");
+
+var quartiersDefaut = [
+  {nom:"Akpakpa"},
+  {nom:"Fidjrossè"},
+  {nom:"Godomey"},
+  {nom:"Calavi"},
+  {nom:"Porto-Novo"},
+  {nom:"Cotonou Centre"}
+];
+
+let WHATSAPP = "2290144972948";
+let MOMO = "0152469627";
+let LOCALISATION = "";
+let PHOTO_HAUT = "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=800";
+let DISPO = true;
+let quartiers = [];
+let livraisons = [];
+
+firebase.auth().onAuthStateChanged(function(user){
+  if(user){
+    document.getElementById("patronLogin").style.display="none";
+    document.getElementById("patronSection").style.display="block";
+    document.getElementById("emailConnecte").innerText = "Connecté : " + user.email;
+    demarrerEcouteLivraisons();
+    afficher();
+  }
+});
+
+refQuartiers.on("value", function(s){
+  var data = s.val();
+  if(!data){
+    if(firebase.auth().currentUser){
+      var obj={}; quartiersDefaut.forEach(function(q){ var k=refQuartiers.push().key; obj[k]=q; }); refQuartiers.set(obj);
+    } else { quartiers = quartiersDefaut; afficher(); }
+    return;
+  }
+  quartiers=[]; Object.keys(data).forEach(function(k){ var q=data[k]; q._key=k; quartiers.push(q); }); afficher();
+});
+
+// ===== CORRECTION ERREUR permission_denied =====
+// Avant on lisait les livraisons même sans être connecté -> Firebase refusait -> erreur rouge dans Spck
+// Maintenant on ne lit les livraisons QUE quand le patron est connecté
+let ecouteLivraisonsDemarree = false;
+function demarrerEcouteLivraisons(){
+  if(ecouteLivraisonsDemarree) return;
+  ecouteLivraisonsDemarree = true;
+  refLivraisons.on("value", function(s){
+    var data = s.val();
+    livraisons=[]; if(data){ Object.keys(data).forEach(function(k){ var l=data[k]; l._key=k; livraisons.push(l); }); }
+    livraisons.reverse();
+    document.getElementById("syncInfo").innerText = "✅ Connecté Firebase - " + livraisons.length + " livraison(s)";
+    afficher();
+  });
+}
+document.getElementById("syncInfo").innerText = "✅ Connecté Firebase";
+
+refConfig.on("value", function(s){
+  var data = s.val();
+  if(!data) return;
+  if(data.whatsapp) WHATSAPP = data.whatsapp;
+  if(data.momo) MOMO = data.momo;
+  if(data.localisation) LOCALISATION = data.localisation;
+  if(data.photo) PHOTO_HAUT = data.photo;
+  if(data.dispo !== undefined) DISPO = data.dispo;
+  afficher();
+});
+
+function utiliserMaPosition(){
+  let msgGPS = document.getElementById('msgGPS');
+  if(!navigator.geolocation){ alert("Ton téléphone ne permet pas la GPS"); return; }
+  msgGPS.innerText = "⏳ Recherche de ta position... Autorise la GPS";
+  navigator.geolocation.getCurrentPosition(function(pos){
+    let lat = pos.coords.latitude;
+    let lon = pos.coords.longitude;
+    document.getElementById('adresseDepart').value = "https://www.google.com/maps?q=" + lat + "," + lon;
+    msgGPS.innerText = "✅ Position GPS récupérée ! Le livreur verra ta position exacte.";
+  }, function(){
+    msgGPS.innerText = "❌ Autorise la GPS pour utiliser ça, sinon tape ton adresse à la main.";
+  });
+}
+
+function demanderLivraison(){
+  let nomExp = document.getElementById('nomExp').value.trim();
+  let paysSelect = document.getElementById('paysExp');
+  let paysNom = paysSelect.options[paysSelect.selectedIndex].text;
+  let indicatif = paysSelect.value;
+  let telExp = document.getElementById('telExp').value.trim();
+  let telComplet = indicatif + " " + telExp;
+  let dep = document.getElementById('zoneDepart').value;
+  let adrDep = document.getElementById('adresseDepart').value.trim();
+  let arr = document.getElementById('zoneArrivee').value;
+  let adrArr = document.getElementById('adresseArrivee').value.trim();
+  let nomDest = document.getElementById('nomDest').value.trim();
+  let telDest = document.getElementById('telDest').value.trim();
+  let typeColis = document.getElementById('typeColis').value;
+  let poids = document.getElementById('poidsColis').value;
+  let quand = document.getElementById('quandLiv').value;
+  let quiPaie = document.getElementById('quiPaie').value;
+  let note = document.getElementById('noteLiv').value.trim();
+  if(!nomExp){ alert("Mets ton nom"); return; }
+  if(!telExp){ alert("Mets ton téléphone"); return; }
+  if(!adrDep){ alert("Mets l'adresse de départ"); return; }
+  if(!adrArr){ alert("Mets l'adresse d'arrivée"); return; }
+  if(!nomDest){ alert("Mets le nom du destinataire"); return; }
+  if(!DISPO){ alert("Le livreur est indisponible pour le moment, réessaie plus tard."); return; }
+  let lienDepart = "";
+  let lienArrivee = "";
+  if(adrDep.includes("google.com/maps") || adrDep.includes("maps.app")){ lienDepart = adrDep; } else { lienDepart = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(adrDep + " " + dep + " Cotonou Bénin"); }
+  if(adrArr.includes("google.com/maps") || adrArr.includes("maps.app")){ lienArrivee = adrArr; } else { lienArrivee = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(adrArr + " " + arr + " Cotonou Bénin"); }
+  let nouvelle = {nomExp: nomExp, tel: telComplet, pays: paysNom, dep: dep, adrDep: adrDep, arr: arr, adrArr: adrArr, nomDest: nomDest, telDest: telDest, type: typeColis, poids: poids, quand: quand, quiPaie: quiPaie, note: note, lienDepart: lienDepart, lienArrivee: lienArrivee, statut: "Demande reçue", date: new Date().toLocaleString('fr-FR')};
+  refLivraisons.push(nouvelle, function(err){ if(err) alert("❌ Erreur Firebase : " + err.message); });
+  let msg = `🆕 NOUVELLE LIVRAISON - A. MB et fils Express 🚚\n--------------------------------\n👤 Expéditeur : ${nomExp}\n🌍 Pays : ${paysNom}\n📞 Tél Expéditeur : ${telComplet}\n📍 Prendre à : ${dep} - ${adrDep}\n🗺️ LIEN MAPS DÉPART : ${lienDepart}\n📍 Livrer à : ${arr} - ${adrArr}\n🗺️ LIEN MAPS ARRIVÉE : ${lienArrivee}\n👤 Destinataire : ${nomDest} - ${telDest}\n📦 Colis : ${typeColis}\n⚖️ Poids : ${poids}\n🕐 Quand : ${quand}\n💳 Qui paie : ${quiPaie}\n💬 Note : ${note}\n💰 Prix : À discuter à la livraison\n💳 MoMo : ${MOMO} ou Cash\n--------------------------------\nClique sur les liens MAPS pour lancer la navigation.`;
+  window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`,'_blank');
+  alert(`Demande envoyée ! A. MB va te confirmer le prix sur WhatsApp.`);
+}
+
+function afficherLogin(){ document.getElementById('patronLogin').style.display="block"; window.scrollTo(0,0); }
+function verifierMdp(){
+  let email = document.getElementById('inputEmail').value.trim();
+  let mdp = document.getElementById('inputMdp').value;
+  if(!email || !mdp){ alert("Mets email + mot de passe"); return; }
+  firebase.auth().signInWithEmailAndPassword(email, mdp)
+    .then(function(){ document.getElementById('erreurMdp').style.display="none"; })
+    .catch(function(err){ let e=document.getElementById('erreurMdp'); e.style.display="block"; e.innerText="❌ " + err.message; });
+}
+function logoutPatron(){ firebase.auth().signOut().then(function(){ document.getElementById('patronSection').style.display="none"; location.reload(); }); }
+function fermerPatron(){ document.getElementById('patronSection').style.display="none"; }
+function toggleDispo(){
+  if(!firebase.auth().currentUser){ alert("Connecte-toi d'abord"); return; }
+  DISPO = !DISPO;
+  refConfig.update({dispo: DISPO});
+  alert(DISPO ? "Tu es maintenant DISPONIBLE" : "Tu es maintenant INDISPONIBLE");
+}
+function ajouterQuartier(){
+  if(!firebase.auth().currentUser){ alert("Connecte-toi d'abord !"); return; }
+  let nom = document.getElementById('newQuartier').value.trim();
+  if(!nom){ alert("Mets le nom du quartier"); return; }
+  if(quartiers.find(q=>q.nom.toLowerCase()===nom.toLowerCase())){ alert("Ce quartier existe déjà"); return; }
+  refQuartiers.push({nom: nom});
+  document.getElementById('newQuartier').value="";
+  alert("Quartier ajouté !");
+}
+function supprimerQuartier(key){
+  if(!firebase.auth().currentUser) return;
+  if(confirm("Supprimer ce quartier ?")) refQuartiers.child(key).remove();
+}
+function changerStatut(key, nouveauStatut){
+  if(!firebase.auth().currentUser){ alert("Connecte-toi d'abord"); return; }
+  refLivraisons.child(key).update({statut: nouveauStatut});
+}
+function supprimerLivraison(key){
+  if(!firebase.auth().currentUser) return;
+  if(confirm("Supprimer cette livraison ?")) refLivraisons.child(key).remove();
+}
+function effacerToutesLivraisons(){ if(!firebase.auth().currentUser) return; if(confirm("Effacer TOUTES les livraisons ?")) refLivraisons.remove(); }
+function changerPhotoGalerie(event){
+  let file = event.target.files[0];
+  if(!file){ return; }
+  if(!firebase.auth().currentUser){ alert("Connecte-toi d'abord"); return; }
+  let msg = document.getElementById('msgPhoto');
+  msg.innerText = "⏳ Compression de la photo... Attends 2 secondes";
+  let reader = new FileReader();
+  reader.onload = function(e){
+    let img = new Image();
+    img.onload = function(){
+      let canvas = document.createElement('canvas');
+      let max = 800;
+      let w = img.width, h = img.height;
+      if(w > max){ h = h * max / w; w = max; }
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      let photoBase64 = canvas.toDataURL('image/jpeg', 0.7);
+      PHOTO_HAUT = photoBase64;
+      refConfig.update({photo: photoBase64}).then(function(){
+        msg.innerText = "✅ Photo changée ! Tous les clients voient ta nouvelle photo.";
+        let imgHaut = document.getElementById('photoHaut');
+        if(imgHaut) imgHaut.src = photoBase64;
+        let inpPhoto = document.getElementById('inputPhoto');
+        if(inpPhoto) inpPhoto.value = "";
+      }).catch(function(err){ msg.innerText = "❌ Photo trop lourde. Choisis une photo plus petite ou utilise un lien."; });
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function sauverConfig(){
+  if(!firebase.auth().currentUser){ alert("Connecte-toi d'abord"); return; }
+  WHATSAPP=document.getElementById('inputWhatsapp').value; MOMO=document.getElementById('inputMomo').value;
+  LOCALISATION=document.getElementById('inputLocalisation').value.trim();
+  let lienPhoto = document.getElementById('inputPhoto').value.trim();
+  if(lienPhoto && !lienPhoto.includes("déjà enregistrée")){ PHOTO_HAUT = lienPhoto; }
+  refConfig.update({whatsapp: WHATSAPP, momo: MOMO, localisation: LOCALISATION, photo: PHOTO_HAUT});
+  alert("Enregistré ! Tous les clients voient ta localisation et ta photo.");
+}
+function afficher(){
+  let badge = document.getElementById('dispoBadge');
+  if(badge) badge.innerHTML = DISPO ? `<span class="badge" style="background:#dcfce7;color:#166534;">🟢 DISPONIBLE - Je livre maintenant</span>` : `<span class="badge" style="background:#fee2e2;color:#991b1b;">🔴 INDISPONIBLE - Réessayez plus tard</span>`;
+  let etat = document.getElementById('etatDispo'); if(etat) etat.innerText = DISPO ? "Actuellement : DISPONIBLE" : "Actuellement : INDISPONIBLE";
+  let aujourdhuiStr = new Date().toLocaleDateString('fr-FR');
+  let total = livraisons.length;
+  let aujourdhui = livraisons.filter(l => (l.date || "").includes(aujourdhuiStr)).length;
+  let attente = livraisons.filter(l => l.statut === "Demande reçue").length;
+  let enCours = livraisons.filter(l => l.statut === "Livreur en route" || l.statut === "Colis récupéré" || l.statut === "En cours de livraison").length;
+  let livree = livraisons.filter(l => l.statut === "Livrée").length;
+  let elTotal = document.getElementById('statTotal'); if(elTotal) elTotal.innerText = total;
+  let elAuj = document.getElementById('statAujourdhui'); if(elAuj) elAuj.innerText = aujourdhui;
+  let elAtt = document.getElementById('statAttente'); if(elAtt) elAtt.innerText = attente;
+  let elCours = document.getElementById('statEnCours'); if(elCours) elCours.innerText = enCours;
+  let elLiv = document.getElementById('statLivree'); if(elLiv) elLiv.innerText = livree;
+  let opt = quartiers.map(q=>`<option value="${q.nom}">${q.nom}</option>`).join('');
+  let selDep = document.getElementById('zoneDepart'); let selArr = document.getElementById('zoneArrivee');
+  if(selDep) selDep.innerHTML = opt;
+  if(selArr) selArr.innerHTML = opt;
+  if(selDep && selArr && quartiers.length>1 && !selArr.value){ selArr.selectedIndex = 1; }
+  let lp = document.getElementById('listeLivraisonsPatron');
+  if(lp){
+    if(livraisons.length===0) lp.innerHTML="<p>Aucune livraison.</p>";
+    else lp.innerHTML = livraisons.map((l)=>`
+      <div class="liv-item">
+        <b>${l.nomExp} → ${l.nomDest}</b><br>
+        📍 ${l.dep} (${l.adrDep}) → ${l.arr} (${l.adrArr})<br>
+        📞 Exp: ${l.tel} | Dest: ${l.telDest}<br>
+        📦 ${l.type} - ${l.poids} - ${l.quand}<br>
+        💳 ${l.quiPaie}<br>
+        💬 ${l.note || ""}<br>
+        Statut: <b>${l.statut}</b><br>
+        📅 ${l.date || ""}<br>
+        <a href="${l.lienDepart || 'https://maps.google.com/?q=' + encodeURIComponent((l.adrDep||'') + ' ' + l.dep)}" target="_blank" style="display:block;background:#2563eb;color:white;padding:10px;border-radius:10px;text-align:center;text-decoration:none;margin:5px 0;">📍 ALLER CHERCHER LE COLIS - Maps Départ</a>
+        <a href="${l.lienArrivee || 'https://maps.google.com/?q=' + encodeURIComponent((l.adrArr||'') + ' ' + l.arr)}" target="_blank" style="display:block;background:#16a34a;color:white;padding:10px;border-radius:10px;text-align:center;text-decoration:none;margin:5px 0;">📍 ALLER LIVRER - Maps Arrivée</a>
+        <button class="btn-small" style="background:#2563eb;color:white;" onclick="changerStatut('${l._key}','Livreur en route')">En route</button>
+        <button class="btn-small" style="background:#7c3aed;color:white;" onclick="changerStatut('${l._key}','Colis récupéré')">Récupéré</button>
+        <button class="btn-small" style="background:#ea580c;color:white;" onclick="changerStatut('${l._key}','En cours de livraison')">En livraison</button>
+        <button class="btn-small" style="background:#16a34a;color:white;" onclick="changerStatut('${l._key}','Livrée')">✅ Livrée</button>
+        <button class="btn-small" style="background:#ef4444;color:white;" onclick="supprimerLivraison('${l._key}')">🗑️</button>
+      </div>
+    `).join('');
+  }
+  let gq = document.getElementById('gestionQuartiers');
+  if(gq) gq.innerHTML = quartiers.map((q)=>`<div class="zone-item"><span>📍 <b>${q.nom}</b></span><button class="btn-small" style="background:#ef4444;color:white;" onclick="supprimerQuartier('${q._key}')">🗑️</button></div>`).join('');
+  let inpW = document.getElementById('inputWhatsapp'); if(inpW) inpW.value = WHATSAPP;
+  let inpM = document.getElementById('inputMomo'); if(inpM) inpM.value = MOMO;
+  let momoAff = document.getElementById('momoAffiche'); if(momoAff) momoAff.innerText = MOMO;
+  let boxLoc = document.getElementById('boxLocalisationClient');
+  let lienLoc = document.getElementById('lienLocalisationClient');
+  let inpLoc = document.getElementById('inputLocalisation');
+  if(inpLoc) inpLoc.value = LOCALISATION;
+  if(boxLoc && lienLoc){
+    if(LOCALISATION){ boxLoc.style.display = "block"; lienLoc.href = LOCALISATION; } else { boxLoc.style.display = "none"; }
+  }
+  let imgHaut = document.getElementById('photoHaut');
+  if(imgHaut) imgHaut.src = PHOTO_HAUT;
+  let inpPhoto = document.getElementById('inputPhoto');
+  if(inpPhoto){
+    if(PHOTO_HAUT && PHOTO_HAUT.startsWith("data:image")){ inpPhoto.value = ""; inpPhoto.placeholder = "📸 Photo de ta galerie déjà en place - Tu peux mettre un lien pour changer"; } else { inpPhoto.value = PHOTO_HAUT; }
+  }
+}
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e)=>{ e.preventDefault(); deferredPrompt=e; document.getElementById('installBox').style.display='block'; });
+function installerApp(){
+  if(deferredPrompt){ deferredPrompt.prompt(); deferredPrompt.userChoice.then(()=>{ deferredPrompt=null; document.getElementById('installBox').style.display='none'; }); }
+  else alert("Sur iPhone : Partager > Ajouter à l'écran d'accueil. Sur Android : Menu > Installer l'application");
+}
+afficher();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').then(()=>{ console.log("Service Worker A. MB activé ✅"); }).catch((err)=>{ console.log("Service Worker erreur : ", err); });
+  });
+}
+</script>
+</body>
+</html>
